@@ -18,11 +18,21 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   late final TextEditingController _descController;
   bool _isLoading = false;
 
+  DateTime? _selectedDate;
+  TimeOfDay? _selectedTime;
+
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.task?.title ?? '');
     _descController = TextEditingController(text: widget.task?.description ?? '');
+
+    if (widget.task?.dueDate != null) {
+      _selectedDate = widget.task!.dueDate;
+      // Convert to local time for the time picker, or just use the DateTime's time
+      final localDue = widget.task!.dueDate!.toLocal();
+      _selectedTime = TimeOfDay(hour: localDue.hour, minute: localDue.minute);
+    }
   }
 
   @override
@@ -32,11 +42,49 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     super.dispose();
   }
 
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+        _selectedTime ??= const TimeOfDay(hour: 23, minute: 59);
+      });
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime ?? const TimeOfDay(hour: 23, minute: 59),
+    );
+    if (picked != null) {
+      setState(() => _selectedTime = picked);
+    }
+  }
+
   Future<void> _saveTask() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final title = _titleController.text.trim();
     final description = _descController.text.trim();
+
+    DateTime? finalDueDate;
+    if (_selectedDate != null) {
+      // Create a local DateTime and then optionally convert to UTC if the backend expects it,
+      // but usually the DB handles it if we send ISO string
+      finalDueDate = DateTime(
+        _selectedDate!.year,
+        _selectedDate!.month,
+        _selectedDate!.day,
+        _selectedTime?.hour ?? 23,
+        _selectedTime?.minute ?? 59,
+      );
+    }
 
     setState(() => _isLoading = true);
 
@@ -48,13 +96,17 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           title: title,
           description: description,
           isCompleted: false,
+          dueDate: finalDueDate,
         );
         await taskService.createTask(newTask);
       } else {
-        // Update existing
-        final updatedTask = widget.task!.copyWith(
+        // Update existing (instantiating directly to allow nullifying dueDate)
+        final updatedTask = Task(
+          id: widget.task!.id,
           title: title,
           description: description,
+          isCompleted: widget.task!.isCompleted,
+          dueDate: finalDueDate,
         );
         await taskService.updateTask(updatedTask);
       }
@@ -78,6 +130,15 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.task != null;
+    
+    String dateText = 'Nenhuma data definida';
+    if (_selectedDate != null) {
+      dateText = '${_selectedDate!.day.toString().padLeft(2, '0')}/${_selectedDate!.month.toString().padLeft(2, '0')}/${_selectedDate!.year}';
+      if (_selectedTime != null) {
+        dateText += ' às ${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}';
+      }
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? 'Editar Tarefa' : 'Nova Tarefa'),
@@ -89,46 +150,86 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
             padding: const EdgeInsets.all(16.0),
             child: Form(
               key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Título *',
-                      border: OutlineInputBorder(),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _titleController,
+                      decoration: const InputDecoration(
+                        labelText: 'Título *',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'O título é obrigatório.';
+                        }
+                        return null;
+                      },
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'O título é obrigatório.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _descController,
-                    decoration: const InputDecoration(
-                      labelText: 'Descrição (opcional)',
-                      border: OutlineInputBorder(),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _descController,
+                      decoration: const InputDecoration(
+                        labelText: 'Descrição (opcional)',
+                        border: OutlineInputBorder(),
+                      ),
+                      maxLines: 3,
                     ),
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _saveTask,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    const SizedBox(height: 24),
+                    
+                    // Seção de Data Limite
+                    const Text('Data Limite', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(dateText, style: const TextStyle(fontSize: 16)),
+                          ),
+                          if (_selectedDate != null)
+                            IconButton(
+                              icon: const Icon(Icons.clear, color: Colors.red),
+                              onPressed: () {
+                                setState(() {
+                                  _selectedDate = null;
+                                  _selectedTime = null;
+                                });
+                              },
+                            ),
+                          IconButton(
+                            icon: const Icon(Icons.calendar_today),
+                            onPressed: _pickDate,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.access_time),
+                            onPressed: _selectedDate == null ? null : _pickTime,
+                          ),
+                        ],
+                      ),
                     ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Salvar'),
-                  ),
-                ],
+
+                    const SizedBox(height: 32),
+                    ElevatedButton(
+                      onPressed: _isLoading ? null : _saveTask,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Salvar'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

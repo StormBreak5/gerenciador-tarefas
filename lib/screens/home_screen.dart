@@ -128,7 +128,22 @@ class _HomeScreenState extends State<HomeScreen> {
                       itemCount: _tasks.length,
                       itemBuilder: (context, index) {
                         final task = _tasks[index];
+                        final isOverdue = !task.isCompleted && task.dueDate != null && task.dueDate!.isBefore(DateTime.now());
+                        
+                        Color? tileColor;
+                        if (task.isCompleted) {
+                          tileColor = Colors.green.withOpacity(0.15);
+                        } else if (isOverdue) {
+                          tileColor = Colors.red.withOpacity(0.15);
+                        }
+
                         return ListTile(
+                          tileColor: tileColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                           leading: Checkbox(
                             value: task.isCompleted,
                             onChanged: (val) => _toggleTaskCompletion(task, val),
@@ -139,11 +154,37 @@ class _HomeScreenState extends State<HomeScreen> {
                               decoration: task.isCompleted
                                   ? TextDecoration.lineThrough
                                   : null,
+                              fontWeight: isOverdue ? FontWeight.bold : FontWeight.normal,
+                              color: isOverdue ? Colors.red.shade700 : null,
                             ),
                           ),
-                          subtitle: task.description.isNotEmpty
-                              ? Text(task.description)
-                              : null,
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (task.description.isNotEmpty) Text(task.description),
+                              if (task.dueDate != null) ...[
+                                if (task.description.isNotEmpty) const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.access_time, 
+                                      size: 14, 
+                                      color: isOverdue ? Colors.red.shade700 : Colors.grey.shade700,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${task.dueDate!.day.toString().padLeft(2, '0')}/${task.dueDate!.month.toString().padLeft(2, '0')} às ${task.dueDate!.toLocal().hour.toString().padLeft(2, '0')}:${task.dueDate!.toLocal().minute.toString().padLeft(2, '0')}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isOverdue ? Colors.red.shade700 : Colors.grey.shade700,
+                                        fontWeight: isOverdue ? FontWeight.bold : FontWeight.normal,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
