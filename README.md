@@ -1,45 +1,66 @@
-# Gerenciador de Tarefas (Flutter) 📱✅
+# Gerenciador de Tarefas Full-Stack
 
-Um aplicativo minimalista e rápido para gerenciamento de tarefas, construído com Flutter. O foca principal do projeto é demonstrar a montagem de fluxos com estado local e controle de roteamento protegido em uma aplicação offline.
+Um aplicativo de Gerenciador de Tarefas modernizado, composto por um Backend em Node.js (Docker) e um Frontend em Flutter com gerenciamento de estado e autenticação.
 
-## Funcionalidades Principais 🌟
+## Tecnologias Utilizadas
 
-- **Mock de Autenticação**: Tela de login restritiva para acesso à listagem de tarefas (Use as credenciais `admin` / `admin`).
-- **Controle de Rotas (Protegidas)**: Regras que impedem que o usuário deslogado visualize a área interna ou retorne usando o histórico de rota do sistema.
-- **Gerenciador de Estado Local**: Uso fluido do `setState` juntamente com persistência transiente nativa de dispositivos sem depender de bibliotecas externas de gerenciamento (Minimalist footprint).
-- **CRUD Completo Offline**:
-  - **Read**: Listagem de tarefas dinâmicas usando `ListView`.
-  - **Create/Update**: Painel de edição e criação de itens reaproveitável, contendo validações de segurança embutidas.
-  - **Status Check**: Status iterativo `[x] Feito` com resposta em tempo real.
-  - **Delete Confirms**: Barreiras visuais via `AlertDialog` para garantir exclusões intencionais.
-- **Persistência Total**: Todo dado escrito no app é salvo na instância do dispositivo por meio da integração do padrão JSON serializado gravado com `shared_preferences`.
+**Frontend (Flutter):**
+- Autenticação e requisições à API (`dio`)
+- Roteamento e Guards (`go_router`)
+- Armazenamento Seguro de Tokens (`flutter_secure_storage`)
+- Decodificação de JWT (`jwt_decoder`)
 
-## Tecnologias 💻
+**Backend (Node.js):**
+- API RESTful (`express`)
+- Hash de senhas (`bcrypt`)
+- Autenticação com Tokens (`jsonwebtoken`)
+- Banco de Dados (`pg`)
 
-- **Framework**: `Flutter` (versão SDK compatível com Dart >=3.0)
-- **Dependencies Principais**:
-  - `shared_preferences: ^2.x.x` (LocalStorage multiplataforma)
+**Infraestrutura:**
+- Banco de Dados PostgreSQL conteinerizado
+- Docker e Docker Compose
 
-## Como Executar o Projeto 🚀
+---
 
-1. **Pré-requisitos**: Certifique-se de que possui o [Flutter SDK](https://docs.flutter.dev/get-started/install) instalado no ambiente e configurado (execute `flutter doctor` caso tenha dúvidas).
+## Como Executar o Projeto
 
-2. Instale as dependências:
+Siga as etapas abaixo para iniciar primeiro o Backend e o Banco de Dados e, em seguida, o aplicativo Flutter.
+
+### 1. Iniciar a Infraestrutura (Backend + DB)
+
+Você precisa ter o [Docker](https://www.docker.com/) e o Docker Compose instalados na sua máquina.
+
+1. Abra um terminal na raiz do projeto (`gerenciador-tarefas`).
+2. Acesse a pasta do backend:
+   ```bash
+   cd backend
+   ```
+3. Suba os containers usando o Docker Compose:
+   ```bash
+   docker compose up -d
+   ```
+4. Verifique se os containers `taskmanager_db` (Postgres) e `taskmanager_api` (Node) estão rodando:
+   ```bash
+   docker ps
+   ```
+*Nota: A tabela de usuários e tarefas é criada automaticamente. Um usuário demo padrão já é inserido no banco: `demo@exemplo.com` (senha: `123456`).*
+
+### 2. Iniciar o Frontend (Flutter)
+
+1. Volte para o diretório raiz do projeto Flutter:
+   ```bash
+   cd ..
+   ```
+2. Instale as dependências atualizadas do projeto:
    ```bash
    flutter pub get
    ```
-
-3. Gire o aplicativo no emulador local, device físico ou simplesmente no `Chrome` para visualizar de imediato:
+3. Execute o aplicativo no modo de sua preferência (recomendado: Chrome/Edge para Web ou simulador Mobile):
    ```bash
-   flutter run -d chrome
+   flutter run
    ```
-*(**Nota de Credenciais**: Digite `admin` nos campos de usuário e senha na tela inicial).*
 
-## Estrutura do App 🗂️
-
-- `lib/models/`: Declarações de interface dos modelos de dados (`Task`).
-- `lib/services/`: Toda a lógica de leitura / serialização de e para a memória / disco externo.
-- `lib/screens/`: Camadas que reagem a alteração de dados do usuário e injetam renderizações (Login, Home, Formulário de Edição).
-
----
-*Este aplicativo foi gerado por especificações rigorosas visando aderir fielmente às regras primárias de clean UI e restrições simples utilizando arquitetura natural Flutter sem sobrecarga de plugins.*
+### 3. Teste Manual
+- Na tela de login, insira o usuário `demo@exemplo.com` e senha `123456`.
+- O aplicativo irá armazenar seu Token de acesso localmente de forma segura.
+- Adicione, edite ou exclua tarefas. Atualize o navegador ou faça Hot Restart no app (`R` no terminal) e veja que você continuará logado, graças à integração do Token de Segurança (`StorageService`) com o gerenciador de rotas (`GoRouter`).

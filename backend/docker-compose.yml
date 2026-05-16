@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: taskmanager_db
+    restart: always
+    environment:
+      POSTGRES_USER: taskdb_user
+      POSTGRES_PASSWORD: taskdb_password
+      POSTGRES_DB: taskmanager
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  api:
+    build: .
+    container_name: taskmanager_api
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=taskdb_user
+      - DB_PASSWORD=taskdb_password
+      - DB_NAME=taskmanager
+      - JWT_ACCESS_SECRET=super_secret_access_key
+      - JWT_REFRESH_SECRET=super_secret_refresh_key
+    depends_on:
+      - db
+
+volumes:
+  pgdata:

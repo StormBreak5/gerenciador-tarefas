@@ -1,34 +1,26 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../models/task.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class StorageService {
-  static const String _tasksKey = 'tasks_data';
+  final _storage = const FlutterSecureStorage();
 
-  // Retrieve all tasks
-  Future<List<Task>> getTasks() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String? tasksJson = prefs.getString(_tasksKey);
+  static const _accessTokenKey = 'access_token';
+  static const _refreshTokenKey = 'refresh_token';
 
-    if (tasksJson == null) {
-      return [];
-    }
-
-    final List<dynamic> decoded = json.decode(tasksJson);
-    return decoded.map((item) => Task.fromJson(item)).toList();
+  Future<void> saveTokens(String accessToken, String refreshToken) async {
+    await _storage.write(key: _accessTokenKey, value: accessToken);
+    await _storage.write(key: _refreshTokenKey, value: refreshToken);
   }
 
-  // Save the entire tasks list
-  Future<void> saveTasks(List<Task> tasks) async {
-    final prefs = await SharedPreferences.getInstance();
-    final List<Map<String, dynamic>> encoded = tasks.map((t) => t.toJson()).toList();
-    await prefs.setString(_tasksKey, json.encode(encoded));
+  Future<String?> getAccessToken() async {
+    return await _storage.read(key: _accessTokenKey);
   }
 
-  // Delete a specific task
-  Future<void> deleteTask(String id) async {
-    final tasks = await getTasks();
-    tasks.removeWhere((t) => t.id == id);
-    await saveTasks(tasks);
+  Future<String?> getRefreshToken() async {
+    return await _storage.read(key: _refreshTokenKey);
+  }
+
+  Future<void> clearTokens() async {
+    await _storage.delete(key: _accessTokenKey);
+    await _storage.delete(key: _refreshTokenKey);
   }
 }

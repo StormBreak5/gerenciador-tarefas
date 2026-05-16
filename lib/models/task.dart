@@ -17,17 +17,17 @@ class Task {
       'id': id,
       'title': title,
       'description': description,
-      'isCompleted': isCompleted,
+      'is_completed': isCompleted,
     };
   }
 
   // Convert a Map into a Task.
   factory Task.fromJson(Map<String, dynamic> json) {
     return Task(
-      id: json['id'] as String,
+      id: json['id'].toString(),
       title: json['title'] as String,
       description: json['description'] as String? ?? '',
-      isCompleted: json['isCompleted'] as bool? ?? false,
+      isCompleted: json['is_completed'] as bool? ?? false,
     );
   }
 

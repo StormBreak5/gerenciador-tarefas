@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../models/task.dart';
-import '../services/storage_service.dart';
-import 'task_form_screen.dart';
+import '../services/service_locator.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -11,7 +11,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final StorageService _storageService = StorageService();
   List<Task> _tasks = [];
   bool _isLoading = true;
 
@@ -22,26 +21,42 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadTasks() async {
-    final tasks = await _storageService.getTasks();
-    setState(() {
-      _tasks = tasks;
-      _isLoading = false;
-    });
+    setState(() => _isLoading = true);
+    try {
+      final tasks = await taskService.getTasks();
+      setState(() {
+        _tasks = tasks;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Erro ao carregar tarefas.')),
+        );
+      }
+    }
   }
 
   Future<void> _toggleTaskCompletion(Task task, bool? newValue) async {
     if (newValue == null) return;
     
-    final updatedTask = task.copyWith(isCompleted: newValue);
-    final index = _tasks.indexWhere((t) => t.id == task.id);
-    if (index != -1) {
-      final updatedList = List<Task>.from(_tasks);
-      updatedList[index] = updatedTask;
+    try {
+      final updatedTask = task.copyWith(isCompleted: newValue);
+      await taskService.updateTask(updatedTask);
       
-      await _storageService.saveTasks(updatedList);
-      setState(() {
-        _tasks = updatedList;
-      });
+      final index = _tasks.indexWhere((t) => t.id == task.id);
+      if (index != -1) {
+        setState(() {
+          _tasks[index] = updatedTask;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Erro ao atualizar tarefa.')),
+        );
+      }
     }
   }
 
@@ -65,8 +80,23 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (confirmed == true) {
-      await _storageService.deleteTask(task.id);
-      _loadTasks();
+      try {
+        await taskService.deleteTask(task.id);
+        _loadTasks();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Erro ao deletar tarefa.')),
+          );
+        }
+      }
+    }
+  }
+
+  void _logout() async {
+    await authService.logout();
+    if (mounted) {
+      context.go('/login');
     }
   }
 
@@ -78,76 +108,68 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: () {
-              Navigator.pushReplacementNamed(context, '/'); // Will fallbacK or we can just pop usually.
-              // Wait, since we are using replace, there is no route path configured natively unless we used named routes. Let's just hard restart.
-            },
+            onPressed: _logout,
           )
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _tasks.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Nenhuma tarefa cadastrada.\nClique no + para adicionar.',
-                    textAlign: TextAlign.center,
-                  ),
-                )
-              : ListView.builder(
-                  itemCount: _tasks.length,
-                  itemBuilder: (context, index) {
-                    final task = _tasks[index];
-                    return ListTile(
-                      leading: Checkbox(
-                        value: task.isCompleted,
-                        onChanged: (val) => _toggleTaskCompletion(task, val),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _tasks.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Nenhuma tarefa cadastrada.\nClique no + para adicionar.',
+                        textAlign: TextAlign.center,
                       ),
-                      title: Text(
-                        task.title,
-                        style: TextStyle(
-                          decoration: task.isCompleted
-                              ? TextDecoration.lineThrough
+                    )
+                  : ListView.builder(
+                      itemCount: _tasks.length,
+                      itemBuilder: (context, index) {
+                        final task = _tasks[index];
+                        return ListTile(
+                          leading: Checkbox(
+                            value: task.isCompleted,
+                            onChanged: (val) => _toggleTaskCompletion(task, val),
+                          ),
+                          title: Text(
+                            task.title,
+                            style: TextStyle(
+                              decoration: task.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                          subtitle: task.description.isNotEmpty
+                              ? Text(task.description)
                               : null,
-                        ),
-                      ),
-                      subtitle: task.description.isNotEmpty
-                          ? Text(task.description)
-                          : null,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit, color: Colors.blue),
-                            onPressed: () async {
-                              final result = await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => TaskFormScreen(task: task),
-                                ),
-                              );
-                              if (result == true) {
-                                _loadTasks();
-                              }
-                            },
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit, color: Colors.blue),
+                                onPressed: () async {
+                                  final result = await context.push('/task', extra: task);
+                                  if (result == true) {
+                                    _loadTasks();
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.red),
+                                onPressed: () => _deleteTask(task),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.red),
-                            onPressed: () => _deleteTask(task),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                        );
+                      },
+                    ),
+        ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const TaskFormScreen(),
-            ),
-          );
+          final result = await context.push('/task');
           if (result == true) {
             _loadTasks();
           }
