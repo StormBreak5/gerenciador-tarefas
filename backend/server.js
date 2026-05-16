@@ -79,13 +79,14 @@ app.get('/tasks', authenticateToken, async (req, res) => {
 });
 
 app.post('/tasks', authenticateToken, async (req, res) => {
-  const { title, description, is_completed } = req.body;
+  const { title, description, is_completed, due_date } = req.body;
   if (!title) return res.status(400).json({ error: 'O título é obrigatório' });
 
   try {
+    const finalDueDate = due_date === undefined ? null : due_date;
     const result = await pool.query(
-      'INSERT INTO tasks (user_id, title, description, is_completed) VALUES ($1, $2, $3, $4) RETURNING *',
-      [req.user.id, title, description, is_completed || false]
+      'INSERT INTO tasks (user_id, title, description, is_completed, due_date) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [req.user.id, title, description, is_completed || false, finalDueDate]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
@@ -96,7 +97,7 @@ app.post('/tasks', authenticateToken, async (req, res) => {
 
 app.put('/tasks/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
-  const { title, description, is_completed } = req.body;
+  const { title, description, is_completed, due_date } = req.body;
   
   try {
     const check = await pool.query('SELECT * FROM tasks WHERE id = $1 AND user_id = $2', [id, req.user.id]);
@@ -104,9 +105,11 @@ app.put('/tasks/:id', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Tarefa não encontrada' });
     }
 
+    const finalDueDate = due_date !== undefined ? due_date : check.rows[0].due_date;
+
     const result = await pool.query(
-      'UPDATE tasks SET title = COALESCE($1, title), description = COALESCE($2, description), is_completed = COALESCE($3, is_completed) WHERE id = $4 AND user_id = $5 RETURNING *',
-      [title, description, is_completed, id, req.user.id]
+      'UPDATE tasks SET title = COALESCE($1, title), description = COALESCE($2, description), is_completed = COALESCE($3, is_completed), due_date = $4 WHERE id = $5 AND user_id = $6 RETURNING *',
+      [title, description, is_completed, finalDueDate, id, req.user.id]
     );
     res.json(result.rows[0]);
   } catch (err) {
